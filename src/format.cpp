@@ -21,12 +21,12 @@ static void insertCommas(char* buf) {
     }
 }
 
-void formatPrice(char* out, size_t outSize, double usd) {
-    long rounded = (long)llround(usd);
+void formatPrice(char* out, size_t outSize, double nzd) {
+    long rounded = (long)llround(nzd);
     char digits[16];
     snprintf(digits, sizeof(digits), "%ld", rounded);
     insertCommas(digits);
-    snprintf(out, outSize, "$%s", digits);
+    snprintf(out, outSize, "NZ$%s", digits);
 }
 
 void formatChange(char* out, size_t outSize, double percent) {
@@ -37,10 +37,10 @@ void formatChange(char* out, size_t outSize, double percent) {
     snprintf(out, outSize, "%s%.1f%%", sign, abs_);
 }
 
-void formatTicker(char* out, size_t outSize, double usd, double percent) {
+void formatTicker(char* out, size_t outSize, double nzd, double percent) {
     char priceBuf[16];
     char changeBuf[16];
-    formatPrice(priceBuf, sizeof(priceBuf), usd);
+    formatPrice(priceBuf, sizeof(priceBuf), nzd);
     formatChange(changeBuf, sizeof(changeBuf), percent);
     snprintf(out, outSize, "BTC %s  %s   ", priceBuf, changeBuf);
 }

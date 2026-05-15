@@ -8,14 +8,14 @@ namespace {
 
 constexpr char URL[] =
     "https://api.coingecko.com/api/v3/simple/price"
-    "?ids=bitcoin&vs_currencies=usd&include_24hr_change=true";
+    "?ids=bitcoin&vs_currencies=nzd&include_24hr_change=true";
 constexpr uint16_t HTTP_TIMEOUT_MS = 8000;
 
 }  // namespace
 
 namespace api {
 
-bool fetchPrice(float& usdOut, float& change24hOut) {
+bool fetchPrice(float& nzdOut, float& change24hOut) {
     if (WiFi.status() != WL_CONNECTED) {
         Serial.println(F("[api] wifi not connected"));
         return false;
@@ -50,18 +50,18 @@ bool fetchPrice(float& usdOut, float& change24hOut) {
         return false;
     }
 
-    JsonVariant usd    = doc["bitcoin"]["usd"];
-    JsonVariant change = doc["bitcoin"]["usd_24h_change"];
-    if (!usd.is<float>() && !usd.is<double>() && !usd.is<int>()) {
-        Serial.println(F("[api] missing 'bitcoin.usd'"));
+    JsonVariant nzd    = doc["bitcoin"]["nzd"];
+    JsonVariant change = doc["bitcoin"]["nzd_24h_change"];
+    if (!nzd.is<float>() && !nzd.is<double>() && !nzd.is<int>()) {
+        Serial.println(F("[api] missing 'bitcoin.nzd'"));
         return false;
     }
     if (!change.is<float>() && !change.is<double>() && !change.is<int>()) {
-        Serial.println(F("[api] missing 'bitcoin.usd_24h_change'"));
+        Serial.println(F("[api] missing 'bitcoin.nzd_24h_change'"));
         return false;
     }
 
-    usdOut       = usd.as<float>();
+    nzdOut       = nzd.as<float>();
     change24hOut = change.as<float>();
     return true;
 }

@@ -1,6 +1,6 @@
 # btc-ticker
 
-ESP8266 firmware that displays the current BTC/USD price and 24h change on a 4-panel MAX7219 8x8 LED matrix (32x8 total) as a scrolling ticker.
+ESP8266 firmware that displays the current BTC/NZD price and 24h change on a 4-panel MAX7219 8x8 LED matrix (32x8 total) as a scrolling ticker.
 
 ## Hardware
 
@@ -49,5 +49,5 @@ If you need to change networks, either flash a fresh ESP, or run `WiFi.disconnec
 ## Display behaviour
 
 - Boot / WiFi reconnect: a single column sweeps left↔right across all 32 columns ("Knight Rider").
-- Ticker: `BTC $67,234  +2.3%` scrolls right-to-left, looping forever.
+- Ticker: `BTC NZ$67,234  +2.3%` scrolls right-to-left, looping forever.
 - During each 60 s price refresh, a 3x3 "rotating gap" spinner appears in the top-right corner overlaying the ticker.
