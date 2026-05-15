@@ -12,8 +12,14 @@ void setIntensity(uint8_t level);      // 0..15
 void knightRiderStep(uint32_t now);
 
 // Set the text to scroll. Copies up to MAX_SCROLL_TEXT chars. Resets scroll
-// position to start.
+// position to start. Use for immediate swaps (boot, initial placeholder).
 void setScrollText(const char* text);
+
+// Queue text to replace the current scrolling text at the next wrap point
+// (i.e. once the current message has fully scrolled off the left edge).
+// Smoother for periodic refreshes than setScrollText. If nothing is currently
+// scrolling, behaves like setScrollText.
+void queueScrollText(const char* text);
 
 // Advance scroll by one column at a fixed interval, redraw framebuffer.
 void scrollStep(uint32_t now);

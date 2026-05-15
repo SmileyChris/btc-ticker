@@ -23,6 +23,8 @@ constexpr size_t  MAX_SCROLL_TEXT = 64;
 constexpr size_t  MAX_TEXT_COLUMNS = MAX_SCROLL_TEXT * 8;
 
 char     scrollText[MAX_SCROLL_TEXT + 1] = {0};
+char     pendingText[MAX_SCROLL_TEXT + 1] = {0};
+bool     hasPending = false;
 uint8_t  textColumns[MAX_TEXT_COLUMNS];
 uint16_t textColumnCount = 0;
 uint32_t scrollLastStep = 0;
@@ -103,6 +105,17 @@ void setScrollText(const char* text) {
     rebuildTextColumns();
     scrollOffset = -WIDTH;
     scrollLastStep = 0;
+    hasPending = false;
+}
+
+void queueScrollText(const char* text) {
+    if (textColumnCount == 0) {
+        setScrollText(text);
+        return;
+    }
+    strncpy(pendingText, text, MAX_SCROLL_TEXT);
+    pendingText[MAX_SCROLL_TEXT] = '\0';
+    hasPending = true;
 }
 
 void scrollStep(uint32_t now) {
@@ -120,7 +133,15 @@ void scrollStep(uint32_t now) {
     }
 
     scrollOffset++;
-    if (scrollOffset >= (int16_t)textColumnCount) scrollOffset = -WIDTH;
+    if (scrollOffset >= (int16_t)textColumnCount) {
+        if (hasPending) {
+            strncpy(scrollText, pendingText, MAX_SCROLL_TEXT);
+            scrollText[MAX_SCROLL_TEXT] = '\0';
+            rebuildTextColumns();
+            hasPending = false;
+        }
+        scrollOffset = -WIDTH;
+    }
 }
 
 void setSpinnerActive(bool active) {

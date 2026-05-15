@@ -40,14 +40,15 @@ void enterTicker(uint32_t now) {
 void doFetch(uint32_t now) {
     lastFetchStart = now;
     display::setSpinnerActive(true);
+    display::drawSpinnerOverlay();   // overlay spinner onto current fb before blocking call
     display::update();
 
-    float usd = 0, change = 0;
-    bool ok = api::fetchPrice(usd, change);
+    float nzd = 0, change = 0;
+    bool ok = api::fetchPrice(nzd, change);
 
     if (ok) {
-        formatTicker(scrollBuf, sizeof(scrollBuf), usd, change);
-        display::setScrollText(scrollBuf);
+        formatTicker(scrollBuf, sizeof(scrollBuf), nzd, change);
+        display::queueScrollText(scrollBuf);  // swap at next wrap, not immediately
     }
     fetchEndedAt = millis();
 }
