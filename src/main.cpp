@@ -38,6 +38,7 @@ void enterProvisioning() {
 
 bool doFetch(uint32_t now) {
     lastFetchStart = now;
+    fetchEndedAt = 0;                 // mark "fetch in progress" so auto-clear can't fire mid-fetch
     display::setSpinnerActive(true);
 
     float nzd = 0, change = 0;
