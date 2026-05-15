@@ -1,0 +1,53 @@
+# btc-ticker
+
+ESP8266 firmware that displays the current BTC/USD price and 24h change on a 4-panel MAX7219 8x8 LED matrix (32x8 total) as a scrolling ticker.
+
+## Hardware
+
+- **MCU:** ESP-12E module ("ESP8266mod" by AI-Thinker) on a NodeMCU v1.0 development board.
+- **Display:** 4× MAX7219-driven 8x8 LED matrix modules (1088AS panels), daisy-chained, FC16 "4-in-1" form factor.
+
+### Wiring
+
+| Display pin | NodeMCU label | GPIO |
+|-------------|---------------|------|
+| VCC         | VIN (5V)      | —    |
+| GND         | GND           | —    |
+| DIN         | D7            | 13   |
+| CS          | D8            | 15   |
+| CLK         | D5            | 14   |
+
+USB power is sufficient at the default brightness (3/15). For higher brightness, use a 5V supply rated for at least 1A.
+
+## Build
+
+Requires [PlatformIO Core](https://platformio.org/install/cli).
+
+```bash
+pio run                         # build hardware firmware
+pio run -t upload               # flash via USB
+pio device monitor              # serial monitor (115200 baud)
+pio test -e native              # run unit tests for the formatter on the host
+```
+
+## First-boot setup
+
+The firmware does not contain WiFi credentials. On first boot:
+
+1. Flash the firmware.
+2. Open the serial monitor.
+3. After ~15 s the device prints:
+   ```
+   [WiFi] No saved credentials or saved network not reachable.
+   SSID:
+   ```
+4. Type your SSID and press Enter, then your password and press Enter.
+5. Credentials are saved to the ESP's flash and survive re-flashing the sketch. Subsequent boots connect automatically.
+
+If you need to change networks, either flash a fresh ESP, or run `WiFi.disconnect(true, true)` in a one-off sketch to wipe the saved creds.
+
+## Display behaviour
+
+- Boot / WiFi reconnect: a single column sweeps left↔right across all 32 columns ("Knight Rider").
+- Ticker: `BTC $67,234  +2.3%` scrolls right-to-left, looping forever.
+- During each 60 s price refresh, a 3x3 "rotating gap" spinner appears in the top-right corner overlaying the ticker.
