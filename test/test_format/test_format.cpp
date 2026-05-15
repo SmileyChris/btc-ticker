@@ -5,36 +5,6 @@
 void setUp(void) {}
 void tearDown(void) {}
 
-void test_formatPrice_basic(void) {
-    char buf[16];
-    formatPrice(buf, sizeof(buf), 67234.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$\x82""67,234", buf);
-}
-
-void test_formatPrice_rounds(void) {
-    char buf[16];
-    formatPrice(buf, sizeof(buf), 67234.56);
-    TEST_ASSERT_EQUAL_STRING("NZ$\x82""67,235", buf);
-}
-
-void test_formatPrice_six_digits(void) {
-    char buf[16];
-    formatPrice(buf, sizeof(buf), 100000.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$\x82""100,000", buf);
-}
-
-void test_formatPrice_zero(void) {
-    char buf[16];
-    formatPrice(buf, sizeof(buf), 0.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$\x82""0", buf);
-}
-
-void test_formatPrice_small(void) {
-    char buf[16];
-    formatPrice(buf, sizeof(buf), 42.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$\x82""42", buf);
-}
-
 void test_formatChange_positive(void) {
     char buf[16];
     formatChange(buf, sizeof(buf), 2.3);
@@ -59,23 +29,32 @@ void test_formatChange_rounds(void) {
     TEST_ASSERT_EQUAL_STRING("\x80""2.3%", buf);
 }
 
-void test_formatTicker(void) {
+void test_formatTicker_basic(void) {
     char buf[48];
-    formatTicker(buf, sizeof(buf), 67234.0, 2.3);
-    TEST_ASSERT_EQUAL_STRING("BTC NZ$\x82""67,234  \x80""2.3%   ", buf);
+    formatTicker(buf, sizeof(buf), 109234.0, 67234.0, 2.9);
+    TEST_ASSERT_EQUAL_STRING("BTC \x80""2.9%  NZ$\x82""109k (US\x82""67k)", buf);
+}
+
+void test_formatTicker_rounds_thousands(void) {
+    char buf[48];
+    formatTicker(buf, sizeof(buf), 109678.0, 95345.0, -1.2);
+    TEST_ASSERT_EQUAL_STRING("BTC \x81""1.2%  NZ$\x82""110k (US\x82""95k)", buf);
+}
+
+void test_formatTicker_zero(void) {
+    char buf[48];
+    formatTicker(buf, sizeof(buf), 0.0, 0.0, 0.0);
+    TEST_ASSERT_EQUAL_STRING("BTC \x80""0.0%  NZ$\x82""0k (US\x82""0k)", buf);
 }
 
 int main(int, char**) {
     UNITY_BEGIN();
-    RUN_TEST(test_formatPrice_basic);
-    RUN_TEST(test_formatPrice_rounds);
-    RUN_TEST(test_formatPrice_six_digits);
-    RUN_TEST(test_formatPrice_zero);
-    RUN_TEST(test_formatPrice_small);
     RUN_TEST(test_formatChange_positive);
     RUN_TEST(test_formatChange_negative);
     RUN_TEST(test_formatChange_zero);
     RUN_TEST(test_formatChange_rounds);
-    RUN_TEST(test_formatTicker);
+    RUN_TEST(test_formatTicker_basic);
+    RUN_TEST(test_formatTicker_rounds_thousands);
+    RUN_TEST(test_formatTicker_zero);
     return UNITY_END();
 }

@@ -8,7 +8,7 @@ namespace {
 
 constexpr char URL[] =
     "https://api.coingecko.com/api/v3/simple/price"
-    "?ids=bitcoin&vs_currencies=nzd&include_24hr_change=true";
+    "?ids=bitcoin&vs_currencies=nzd,usd&include_24hr_change=true";
 constexpr uint16_t HTTP_TIMEOUT_MS = 8000;
 
 // Persisted across calls. BearSSL fills this in after the first successful
@@ -20,7 +20,11 @@ BearSSL::Session tlsSession;
 
 namespace api {
 
-bool fetchPrice(float& nzdOut, float& change24hOut) {
+static bool isNumeric(JsonVariant v) {
+    return v.is<float>() || v.is<double>() || v.is<int>();
+}
+
+bool fetchPrice(float& nzdOut, float& usdOut, float& change24hOut) {
     if (WiFi.status() != WL_CONNECTED) {
         Serial.println(F("[api] wifi not connected"));
         return false;
@@ -57,17 +61,15 @@ bool fetchPrice(float& nzdOut, float& change24hOut) {
     }
 
     JsonVariant nzd    = doc["bitcoin"]["nzd"];
+    JsonVariant usd    = doc["bitcoin"]["usd"];
     JsonVariant change = doc["bitcoin"]["nzd_24h_change"];
-    if (!nzd.is<float>() && !nzd.is<double>() && !nzd.is<int>()) {
-        Serial.println(F("[api] missing 'bitcoin.nzd'"));
-        return false;
-    }
-    if (!change.is<float>() && !change.is<double>() && !change.is<int>()) {
-        Serial.println(F("[api] missing 'bitcoin.nzd_24h_change'"));
+    if (!isNumeric(nzd) || !isNumeric(usd) || !isNumeric(change)) {
+        Serial.println(F("[api] missing required fields in response"));
         return false;
     }
 
     nzdOut       = nzd.as<float>();
+    usdOut       = usd.as<float>();
     change24hOut = change.as<float>();
     return true;
 }

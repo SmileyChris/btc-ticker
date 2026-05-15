@@ -46,11 +46,11 @@ bool doFetch(uint32_t now) {
         display::setSpinnerActive(true);
     }
 
-    float nzd = 0, change = 0;
-    bool ok = api::fetchPrice(nzd, change);
+    float nzd = 0, usd = 0, change = 0;
+    bool ok = api::fetchPrice(nzd, usd, change);
 
     if (ok) {
-        formatTicker(scrollBuf, sizeof(scrollBuf), nzd, change);
+        formatTicker(scrollBuf, sizeof(scrollBuf), nzd, usd, change);
         display::queueScrollText(scrollBuf);
     }
     fetchEndedAt = millis();
