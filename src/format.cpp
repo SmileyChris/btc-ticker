@@ -1,0 +1,46 @@
+#include "format.h"
+#include <stdio.h>
+#include <math.h>
+#include <string.h>
+
+static void insertCommas(char* buf) {
+    int len = (int)strlen(buf);
+    int commas = (len - 1) / 3;
+    if (commas <= 0) return;
+    int newLen = len + commas;
+    buf[newLen] = '\0';
+    int src = len - 1;
+    int dst = newLen - 1;
+    int count = 0;
+    while (src >= 0) {
+        buf[dst--] = buf[src--];
+        if (++count == 3 && src >= 0) {
+            buf[dst--] = ',';
+            count = 0;
+        }
+    }
+}
+
+void formatPrice(char* out, size_t outSize, double usd) {
+    long rounded = (long)llround(usd);
+    char digits[16];
+    snprintf(digits, sizeof(digits), "%ld", rounded);
+    insertCommas(digits);
+    snprintf(out, outSize, "$%s", digits);
+}
+
+void formatChange(char* out, size_t outSize, double percent) {
+    double rounded = round(percent * 10.0) / 10.0;
+    if (rounded == 0.0) rounded = 0.0;
+    const char* sign = rounded < 0 ? "-" : "+";
+    double abs_ = fabs(rounded);
+    snprintf(out, outSize, "%s%.1f%%", sign, abs_);
+}
+
+void formatTicker(char* out, size_t outSize, double usd, double percent) {
+    char priceBuf[16];
+    char changeBuf[16];
+    formatPrice(priceBuf, sizeof(priceBuf), usd);
+    formatChange(changeBuf, sizeof(changeBuf), percent);
+    snprintf(out, outSize, "BTC %s  %s   ", priceBuf, changeBuf);
+}
