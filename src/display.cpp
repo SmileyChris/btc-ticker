@@ -67,6 +67,8 @@ void rebuildTextColumns() {
             emitChar(UP_ARROW, sizeof(UP_ARROW));
         } else if (c == 0x81) {
             emitChar(DOWN_ARROW, sizeof(DOWN_ARROW));
+        } else if (c == 0x82) {
+            // narrow space: 0 glyph columns; the trailing spacer below gives 1 col gap
         } else {
             uint8_t w = mx.getChar(c, sizeof(charBuf), charBuf);
             emitChar(charBuf, w);

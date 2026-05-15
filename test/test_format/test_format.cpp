@@ -8,31 +8,31 @@ void tearDown(void) {}
 void test_formatPrice_basic(void) {
     char buf[16];
     formatPrice(buf, sizeof(buf), 67234.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$67,234", buf);
+    TEST_ASSERT_EQUAL_STRING("NZ$\x82""67,234", buf);
 }
 
 void test_formatPrice_rounds(void) {
     char buf[16];
     formatPrice(buf, sizeof(buf), 67234.56);
-    TEST_ASSERT_EQUAL_STRING("NZ$67,235", buf);
+    TEST_ASSERT_EQUAL_STRING("NZ$\x82""67,235", buf);
 }
 
 void test_formatPrice_six_digits(void) {
     char buf[16];
     formatPrice(buf, sizeof(buf), 100000.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$100,000", buf);
+    TEST_ASSERT_EQUAL_STRING("NZ$\x82""100,000", buf);
 }
 
 void test_formatPrice_zero(void) {
     char buf[16];
     formatPrice(buf, sizeof(buf), 0.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$0", buf);
+    TEST_ASSERT_EQUAL_STRING("NZ$\x82""0", buf);
 }
 
 void test_formatPrice_small(void) {
     char buf[16];
     formatPrice(buf, sizeof(buf), 42.0);
-    TEST_ASSERT_EQUAL_STRING("NZ$42", buf);
+    TEST_ASSERT_EQUAL_STRING("NZ$\x82""42", buf);
 }
 
 void test_formatChange_positive(void) {
@@ -62,7 +62,7 @@ void test_formatChange_rounds(void) {
 void test_formatTicker(void) {
     char buf[48];
     formatTicker(buf, sizeof(buf), 67234.0, 2.3);
-    TEST_ASSERT_EQUAL_STRING("BTC NZ$67,234  \x80""2.3%   ", buf);
+    TEST_ASSERT_EQUAL_STRING("BTC NZ$\x82""67,234  \x80""2.3%   ", buf);
 }
 
 int main(int, char**) {

@@ -26,7 +26,7 @@ void formatPrice(char* out, size_t outSize, double nzd) {
     char digits[16];
     snprintf(digits, sizeof(digits), "%ld", rounded);
     insertCommas(digits);
-    snprintf(out, outSize, "NZ$%s", digits);
+    snprintf(out, outSize, "NZ$\x82%s", digits);  // 0x82 = 1-px narrow space
 }
 
 void formatChange(char* out, size_t outSize, double percent) {
