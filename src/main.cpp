@@ -104,6 +104,7 @@ void loop() {
             }
             if (now - lastFetchStart >= FETCH_INTERVAL_MS) {
                 doFetch(now);
+                now = millis();   // refresh after blocking HTTPS call
             }
             if (fetchEndedAt != 0 && now - fetchEndedAt >= SPINNER_TAIL_MS) {
                 display::setSpinnerActive(false);
