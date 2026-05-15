@@ -6,9 +6,9 @@
 #include "api.h"
 #include "format.h"
 
-// Temporary glyph showcase: scrolls every custom glyph + the arrows + decimal
-// without doing any network work. Comment out for normal operation.
-#define GLYPH_TEST 1
+// Glyph showcase mode: when defined, scrolls every custom glyph and skips all
+// network work. Useful for visual font debugging.
+// #define GLYPH_TEST 1
 
 namespace {
 
