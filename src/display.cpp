@@ -47,13 +47,29 @@ const Pixel SPIN_PERIMETER[8] = {
     {0,1},
 };
 
+// Custom 5x7 arrow glyphs, used in formatChange (0x80 up, 0x81 down).
+// Column-major, bit 0 = top row.
+const uint8_t UP_ARROW[]   = {0x04, 0x06, 0x7F, 0x06, 0x04};
+const uint8_t DOWN_ARROW[] = {0x10, 0x30, 0x7F, 0x30, 0x10};
+
+void emitChar(const uint8_t* src, uint8_t len) {
+    for (uint8_t j = 0; j < len && textColumnCount < MAX_TEXT_COLUMNS; ++j) {
+        textColumns[textColumnCount++] = src[j];
+    }
+}
+
 void rebuildTextColumns() {
     textColumnCount = 0;
     uint8_t charBuf[16];
     for (size_t i = 0; scrollText[i] != '\0'; ++i) {
-        uint8_t w = mx.getChar((uint8_t)scrollText[i], sizeof(charBuf), charBuf);
-        for (uint8_t j = 0; j < w && textColumnCount < MAX_TEXT_COLUMNS; ++j) {
-            textColumns[textColumnCount++] = charBuf[j];
+        uint8_t c = (uint8_t)scrollText[i];
+        if (c == 0x80) {
+            emitChar(UP_ARROW, sizeof(UP_ARROW));
+        } else if (c == 0x81) {
+            emitChar(DOWN_ARROW, sizeof(DOWN_ARROW));
+        } else {
+            uint8_t w = mx.getChar(c, sizeof(charBuf), charBuf);
+            emitChar(charBuf, w);
         }
         if (textColumnCount < MAX_TEXT_COLUMNS) textColumns[textColumnCount++] = 0;
     }

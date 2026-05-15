@@ -32,9 +32,10 @@ void formatPrice(char* out, size_t outSize, double nzd) {
 void formatChange(char* out, size_t outSize, double percent) {
     double rounded = round(percent * 10.0) / 10.0;
     if (rounded == 0.0) rounded = 0.0;
-    const char* sign = rounded < 0 ? "-" : "+";
+    // 0x80 = up arrow, 0x81 = down arrow (custom glyphs in display.cpp).
+    char arrow = rounded < 0 ? (char)0x81 : (char)0x80;
     double abs_ = fabs(rounded);
-    snprintf(out, outSize, "%s%.1f%%", sign, abs_);
+    snprintf(out, outSize, "%c%.1f%%", arrow, abs_);
 }
 
 void formatTicker(char* out, size_t outSize, double nzd, double percent) {

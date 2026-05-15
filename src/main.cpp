@@ -17,7 +17,8 @@ State    state               = State::CONNECTING;
 uint32_t connectStarted      = 0;
 uint32_t lastFetchStart      = 0;
 uint32_t fetchEndedAt        = 0;
-char     scrollBuf[48]       = "BTC  --     ";
+bool     firstFetchDone      = false;
+char     scrollBuf[48]       = {0};
 
 void enterConnecting(uint32_t now) {
     state = State::CONNECTING;
@@ -31,13 +32,7 @@ void enterProvisioning() {
     wifi_provision::printPrompt();
 }
 
-void enterTicker(uint32_t now) {
-    state = State::TICKER;
-    display::setScrollText(scrollBuf);
-    lastFetchStart = now - FETCH_INTERVAL_MS;
-}
-
-void doFetch(uint32_t now) {
+bool doFetch(uint32_t now) {
     lastFetchStart = now;
     display::setSpinnerActive(true);
     display::drawSpinnerOverlay();   // overlay spinner onto current fb before blocking call
@@ -48,9 +43,16 @@ void doFetch(uint32_t now) {
 
     if (ok) {
         formatTicker(scrollBuf, sizeof(scrollBuf), nzd, change);
-        display::queueScrollText(scrollBuf);  // swap at next wrap, not immediately
+        display::queueScrollText(scrollBuf);
     }
     fetchEndedAt = millis();
+    return ok;
+}
+
+void maybeClearSpinner(uint32_t now) {
+    if (fetchEndedAt != 0 && now - fetchEndedAt >= SPINNER_TAIL_MS) {
+        display::setSpinnerActive(false);
+    }
 }
 
 }  // namespace
@@ -72,14 +74,29 @@ void loop() {
     switch (state) {
         case State::CONNECTING:
             display::knightRiderStep(now);
-            display::update();
+
             if (WiFi.status() == WL_CONNECTED) {
-                Serial.print(F("[btc-ticker] wifi up, IP: "));
-                Serial.println(WiFi.localIP());
-                enterTicker(now);
+                if (firstFetchDone) {
+                    // Reconnect after a drop; price text is still in memory.
+                    state = State::TICKER;
+                } else if (lastFetchStart == 0 || now - lastFetchStart >= FETCH_INTERVAL_MS) {
+                    bool ok = doFetch(now);
+                    now = millis();
+                    if (ok) {
+                        firstFetchDone = true;
+                        Serial.print(F("[btc-ticker] data ready, IP: "));
+                        Serial.println(WiFi.localIP());
+                        state = State::TICKER;
+                    }
+                }
             } else if (now - connectStarted >= PROVISIONING_TIMEOUT_MS) {
                 enterProvisioning();
             }
+
+            maybeClearSpinner(now);
+            display::spinnerStep(now);
+            display::drawSpinnerOverlay();
+            display::update();
             break;
 
         case State::PROVISIONING:
@@ -107,9 +124,7 @@ void loop() {
                 doFetch(now);
                 now = millis();   // refresh after blocking HTTPS call
             }
-            if (fetchEndedAt != 0 && now - fetchEndedAt >= SPINNER_TAIL_MS) {
-                display::setSpinnerActive(false);
-            }
+            maybeClearSpinner(now);
             display::scrollStep(now);
             display::spinnerStep(now);
             display::drawSpinnerOverlay();

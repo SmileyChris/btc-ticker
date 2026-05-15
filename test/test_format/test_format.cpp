@@ -38,31 +38,31 @@ void test_formatPrice_small(void) {
 void test_formatChange_positive(void) {
     char buf[16];
     formatChange(buf, sizeof(buf), 2.3);
-    TEST_ASSERT_EQUAL_STRING("+2.3%", buf);
+    TEST_ASSERT_EQUAL_STRING("\x80""2.3%", buf);
 }
 
 void test_formatChange_negative(void) {
     char buf[16];
     formatChange(buf, sizeof(buf), -0.4);
-    TEST_ASSERT_EQUAL_STRING("-0.4%", buf);
+    TEST_ASSERT_EQUAL_STRING("\x81""0.4%", buf);
 }
 
 void test_formatChange_zero(void) {
     char buf[16];
     formatChange(buf, sizeof(buf), 0.0);
-    TEST_ASSERT_EQUAL_STRING("+0.0%", buf);
+    TEST_ASSERT_EQUAL_STRING("\x80""0.0%", buf);
 }
 
 void test_formatChange_rounds(void) {
     char buf[16];
     formatChange(buf, sizeof(buf), 2.349);
-    TEST_ASSERT_EQUAL_STRING("+2.3%", buf);
+    TEST_ASSERT_EQUAL_STRING("\x80""2.3%", buf);
 }
 
 void test_formatTicker(void) {
     char buf[48];
     formatTicker(buf, sizeof(buf), 67234.0, 2.3);
-    TEST_ASSERT_EQUAL_STRING("BTC NZ$67,234  +2.3%   ", buf);
+    TEST_ASSERT_EQUAL_STRING("BTC NZ$67,234  \x80""2.3%   ", buf);
 }
 
 int main(int, char**) {
