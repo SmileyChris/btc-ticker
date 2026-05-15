@@ -38,11 +38,23 @@ MD_Parola is **not** used. We need to overlay the spinner on top of the scrollin
 
 ## Display behavior
 
-The display has three modes:
+The display has four states: CONNECTING, PROVISIONING, TICKER, and (transient) refresh overlay drawn on top of TICKER. Visually, CONNECTING and PROVISIONING look the same — the Knight Rider sweep — but they differ in what the loop is doing in the background.
 
 ### 1. Boot / connecting
 
-Active from power-on until WiFi associates. Knight Rider sweep: a single bright column moves left → right → left across all 32 columns at ~50 ms/step. Other pixels off. Transitions to ticker mode the moment `WiFi.status() == WL_CONNECTED`.
+Active from power-on. Knight Rider sweep: a single bright column moves left → right → left across all 32 columns at ~50 ms/step. Other pixels off. The sweep keeps running while WiFi attempts to associate using saved credentials. Transitions to TICKER mode the moment `WiFi.status() == WL_CONNECTED`. If `PROVISIONING_TIMEOUT_MS` (15 s) elapses with no connection, transitions to PROVISIONING — the sweep continues but the loop now also reads from Serial.
+
+### 1b. Provisioning
+
+Entered when CONNECTING times out. The display continues the Knight Rider sweep. On Serial:
+
+```
+[WiFi] No saved credentials or saved network not reachable.
+SSID: _
+Pass: _
+```
+
+Input is read with non-blocking `Serial.available()` polling between sweep frames so the animation never stalls. Password input is echoed as `*` per character. After both lines are received, the loop calls `WiFi.begin(ssid, pass)` and returns to CONNECTING. If the new credentials also fail, the cycle repeats.
 
 ### 2. Ticker (steady state)
 
@@ -62,7 +74,7 @@ The spinner is drawn only while a fetch is in flight, plus a brief ~300 ms tail 
 
 ## Network and data
 
-- **WiFi credentials:** hardcoded in `include/config.h`. A `config.h.example` template is committed; `config.h` is gitignored.
+- **WiFi credentials:** no credentials in source or build environment. The ESP8266 Arduino core persists the last successful SSID/password to a dedicated flash region (`WiFi.persistent(true)` is the default), and these survive re-flashing the sketch. On boot the firmware calls `WiFi.begin()` with no arguments to use saved credentials. If no connection is established within `PROVISIONING_TIMEOUT_MS` (15 s), the firmware enters a Serial provisioning prompt: it asks for SSID, then password (echoed as `*`), over the USB serial console (115200 baud) and calls `WiFi.begin(ssid, pass)`, which saves them to flash. Provisioning re-prompts on every boot until a connection succeeds — once a network is reachable, the device starts in CONNECTING and proceeds straight to TICKER without ever entering PROVISIONING again.
 - **API:** CoinGecko `GET https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true`.
 - **TLS:** `WiFiClientSecure` with `setInsecure()`. We do not pin certificates — acceptable for a hobby project displaying public data; avoids the maintenance burden of rotating root CAs.
 - **Refresh interval:** 60 seconds between fetches (`FETCH_INTERVAL_MS = 60000`). Measured from the start of the previous successful fetch.
@@ -74,8 +86,9 @@ The spinner is drawn only while a fetch is in flight, plus a brief ~300 ms tail 
 setup():
   Serial.begin(115200)
   display.begin(); set intensity
-  display state = CONNECTING
-  WiFi.begin(SSID, PASS)
+  state = CONNECTING
+  connectStarted = millis()
+  WiFi.begin()                     // uses saved creds from flash
   // loop() handles the rest
 
 loop():
@@ -83,10 +96,20 @@ loop():
 
   switch (state):
     CONNECTING:
-      knightRiderStep(now)        // advance sweep, redraw
+      knightRiderStep(now)
       if WiFi.status() == WL_CONNECTED:
         state = TICKER
         scheduleFetchNow()
+      else if now - connectStarted >= PROVISIONING_TIMEOUT_MS:
+        state = PROVISIONING
+        printProvisioningPrompt()
+
+    PROVISIONING:
+      knightRiderStep(now)
+      if readSerialCredsNonBlocking(&ssid, &pass):   // returns true once both lines complete
+        WiFi.begin(ssid, pass)      // persists to flash automatically
+        state = CONNECTING
+        connectStarted = now
 
     TICKER:
       if now - lastFetchStart >= FETCH_INTERVAL_MS:
@@ -110,8 +133,9 @@ The scroll animation pauses for the duration of the HTTP call (call blocks the l
 
 | Condition | Behavior |
 |-----------|----------|
-| WiFi never associates at boot | Stay in CONNECTING mode indefinitely (Knight Rider continues). |
-| WiFi drops mid-run | State returns to CONNECTING; sweep resumes; reconnect attempted. Last `displayText` is preserved and reused when WiFi returns. |
+| No saved credentials, or saved network unreachable | After 15 s in CONNECTING, transition to PROVISIONING. Knight Rider continues; Serial prompts for SSID/pass. |
+| User enters wrong credentials at Serial prompt | `WiFi.begin(ssid, pass)` still saves them; CONNECTING times out again; PROVISIONING re-prompts. |
+| WiFi drops mid-run | State returns to CONNECTING; sweep resumes; `WiFi.begin()` (no args) re-attempts with saved creds. Last `displayText` is preserved and reused when WiFi returns. |
 | HTTP non-200, timeout, or TLS error | Log to Serial. Keep prior `displayText`. Next fetch attempted at the regular interval. |
 | JSON parse fail / missing fields | Same as HTTP fail. |
 | First fetch fails | `displayText` stays at its initial value: `"BTC  --     "`. Subsequent fetches retry. |
@@ -127,10 +151,8 @@ btc-ticker/
     main.cpp              # setup, loop, state machine
     display.cpp / .h      # framebuffer, scroll, spinner, knight-rider
     api.cpp / .h          # fetchPrice(), JSON parse
+    wifi_provision.cpp / .h  # Serial-based SSID/pass entry
     format.cpp / .h       # price/percent formatting (pure, testable on host)
-  include/
-    config.h              # WiFi SSID/PASS — gitignored
-    config.h.example      # template — committed
   test/
     test_format/          # PlatformIO native unit tests for format.cpp
   .gitignore
@@ -151,7 +173,7 @@ Splitting into `display`, `api`, `format` modules keeps `main.cpp` small and let
 
 ## Out of scope (deliberate YAGNI)
 
-- Captive portal / WiFiManager — hardcoded creds chosen for simplicity.
+- Captive portal / WiFiManager — Serial provisioning chosen for simplicity.
 - Multiple currencies or coins — BTC/USD only.
 - OTA updates.
 - Brightness auto-adjust from ambient light.
