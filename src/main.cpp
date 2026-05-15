@@ -1,8 +1,11 @@
 #include <Arduino.h>
+#include "display.h"
 
 void setup() {
-  Serial.begin(115200);
-  Serial.println("btc-ticker scaffold");
+    Serial.begin(115200);
+    display::begin();
 }
 
-void loop() {}
+void loop() {
+    display::knightRiderStep(millis());
+}
