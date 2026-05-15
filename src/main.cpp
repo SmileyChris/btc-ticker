@@ -39,7 +39,12 @@ void enterProvisioning() {
 bool doFetch(uint32_t now) {
     lastFetchStart = now;
     fetchEndedAt = 0;                 // mark "fetch in progress" so auto-clear can't fire mid-fetch
-    display::setSpinnerActive(true);
+    // During the first fetch (CONNECTING state), the Knight Rider sweep is
+    // already the loading indicator — no spinner needed. Only show the
+    // spinner during periodic refreshes in TICKER state.
+    if (state == State::TICKER) {
+        display::setSpinnerActive(true);
+    }
 
     float nzd = 0, change = 0;
     bool ok = api::fetchPrice(nzd, change);
