@@ -18,7 +18,7 @@ uint32_t krLastStep = 0;
 int8_t krPos = 0;
 int8_t krDir = 1;
 
-constexpr uint32_t SCROLL_INTERVAL_MS = 60;
+constexpr uint32_t SCROLL_INTERVAL_MS = 100;
 constexpr size_t  MAX_SCROLL_TEXT = 64;
 constexpr size_t  MAX_TEXT_COLUMNS = MAX_SCROLL_TEXT * 8;
 
@@ -175,12 +175,24 @@ void spinnerStep(uint32_t now) {
 
 void drawSpinnerOverlay() {
     if (!spinnerActive) return;
+    // Force a 4x4 region clear at top-right (cols 28-31, rows 0-3) so the
+    // inner 3x3 spinner is visually isolated from scrolling text underneath.
+    // Top edge (row -1) and right edge (col 32) are at display edges already,
+    // so only the left column (col 28) and bottom row (row 3) form a visible
+    // off-border; the rest is the spinner itself.
+    for (uint8_t c = WIDTH - 4; c < WIDTH; ++c) {
+        fb[c] &= ~0x0F;
+    }
     for (uint8_t i = 0; i < 8; ++i) {
         if (i == spinnerGap) continue;
         uint8_t col = SPINNER_X + SPIN_PERIMETER[i].dx;
         uint8_t row = SPINNER_Y + SPIN_PERIMETER[i].dy;
         fb[col] |= (1 << row);
     }
+}
+
+bool hasPendingSwap() {
+    return hasPending;
 }
 
 }  // namespace display

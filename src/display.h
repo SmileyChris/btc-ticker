@@ -34,4 +34,7 @@ void spinnerStep(uint32_t now);
 // and BEFORE display::update() to overlay the spinner on top of the text.
 void drawSpinnerOverlay();
 
+// True if queueScrollText has stored text that hasn't yet been swapped in.
+bool hasPendingSwap();
+
 }  // namespace display

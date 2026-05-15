@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
+#include <Ticker.h>
 #include "display.h"
 #include "wifi_provision.h"
 #include "api.h"
@@ -12,6 +13,7 @@ enum class State { CONNECTING, PROVISIONING, TICKER };
 constexpr uint32_t PROVISIONING_TIMEOUT_MS = 15000;
 constexpr uint32_t FETCH_INTERVAL_MS       = 60000;
 constexpr uint32_t SPINNER_TAIL_MS         = 300;
+constexpr uint32_t DISPLAY_TICK_MS         = 100;
 
 State    state               = State::CONNECTING;
 uint32_t connectStarted      = 0;
@@ -19,6 +21,8 @@ uint32_t lastFetchStart      = 0;
 uint32_t fetchEndedAt        = 0;
 bool     firstFetchDone      = false;
 char     scrollBuf[48]       = {0};
+
+Ticker displayTicker;
 
 void enterConnecting(uint32_t now) {
     state = State::CONNECTING;
@@ -35,8 +39,6 @@ void enterProvisioning() {
 bool doFetch(uint32_t now) {
     lastFetchStart = now;
     display::setSpinnerActive(true);
-    display::drawSpinnerOverlay();   // overlay spinner onto current fb before blocking call
-    display::update();
 
     float nzd = 0, change = 0;
     bool ok = api::fetchPrice(nzd, change);
@@ -49,10 +51,32 @@ bool doFetch(uint32_t now) {
     return ok;
 }
 
-void maybeClearSpinner(uint32_t now) {
-    if (fetchEndedAt != 0 && now - fetchEndedAt >= SPINNER_TAIL_MS) {
+// Driven by Ticker every DISPLAY_TICK_MS. Also fires during blocking HTTPS
+// calls (via BearSSL's internal optimistic_yield), so animations don't freeze.
+void displayTick() {
+    uint32_t now = millis();
+
+    switch (state) {
+        case State::CONNECTING:
+        case State::PROVISIONING:
+            display::knightRiderStep(now);
+            break;
+        case State::TICKER:
+            display::scrollStep(now);
+            break;
+    }
+
+    // Spinner clears only after the post-fetch tail elapses AND any queued
+    // text swap has actually been applied to the visible scroll.
+    if (fetchEndedAt != 0
+        && now - fetchEndedAt >= SPINNER_TAIL_MS
+        && !display::hasPendingSwap()) {
         display::setSpinnerActive(false);
     }
+
+    display::spinnerStep(now);
+    display::drawSpinnerOverlay();
+    display::update();
 }
 
 }  // namespace
@@ -66,6 +90,8 @@ void setup() {
     display::begin();
     display::setIntensity(3);
     enterConnecting(millis());
+
+    displayTicker.attach_ms(DISPLAY_TICK_MS, displayTick);
 }
 
 void loop() {
@@ -73,15 +99,11 @@ void loop() {
 
     switch (state) {
         case State::CONNECTING:
-            display::knightRiderStep(now);
-
             if (WiFi.status() == WL_CONNECTED) {
                 if (firstFetchDone) {
-                    // Reconnect after a drop; price text is still in memory.
                     state = State::TICKER;
                 } else if (lastFetchStart == 0 || now - lastFetchStart >= FETCH_INTERVAL_MS) {
                     bool ok = doFetch(now);
-                    now = millis();
                     if (ok) {
                         firstFetchDone = true;
                         Serial.print(F("[btc-ticker] data ready, IP: "));
@@ -92,27 +114,19 @@ void loop() {
             } else if (now - connectStarted >= PROVISIONING_TIMEOUT_MS) {
                 enterProvisioning();
             }
-
-            maybeClearSpinner(now);
-            display::spinnerStep(now);
-            display::drawSpinnerOverlay();
-            display::update();
             break;
 
-        case State::PROVISIONING:
-            display::knightRiderStep(now);
-            display::update();
-            {
-                String ssid, pass;
-                if (wifi_provision::readCredsNonBlocking(ssid, pass)) {
-                    Serial.print(F("[btc-ticker] saving creds for SSID: "));
-                    Serial.println(ssid);
-                    WiFi.begin(ssid.c_str(), pass.c_str());
-                    wifi_provision::reset();
-                    enterConnecting(now);
-                }
+        case State::PROVISIONING: {
+            String ssid, pass;
+            if (wifi_provision::readCredsNonBlocking(ssid, pass)) {
+                Serial.print(F("[btc-ticker] saving creds for SSID: "));
+                Serial.println(ssid);
+                WiFi.begin(ssid.c_str(), pass.c_str());
+                wifi_provision::reset();
+                enterConnecting(now);
             }
             break;
+        }
 
         case State::TICKER:
             if (WiFi.status() != WL_CONNECTED) {
@@ -122,13 +136,7 @@ void loop() {
             }
             if (now - lastFetchStart >= FETCH_INTERVAL_MS) {
                 doFetch(now);
-                now = millis();   // refresh after blocking HTTPS call
             }
-            maybeClearSpinner(now);
-            display::scrollStep(now);
-            display::spinnerStep(now);
-            display::drawSpinnerOverlay();
-            display::update();
             break;
     }
 }
