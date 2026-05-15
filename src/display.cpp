@@ -20,12 +20,17 @@ int8_t krDir = 1;
 
 constexpr size_t  MAX_SCROLL_TEXT = 64;
 constexpr size_t  MAX_TEXT_COLUMNS = MAX_SCROLL_TEXT * 8;
+constexpr int16_t INTER_TEXT_GAP = 8;   // blank cols between successive ticker iterations
 
 char     scrollText[MAX_SCROLL_TEXT + 1] = {0};
+uint8_t  scrollCols[MAX_TEXT_COLUMNS];
+uint16_t scrollCount = 0;
+
 char     pendingText[MAX_SCROLL_TEXT + 1] = {0};
+uint8_t  pendingCols[MAX_TEXT_COLUMNS];
+uint16_t pendingCount = 0;
 bool     hasPending = false;
-uint8_t  textColumns[MAX_TEXT_COLUMNS];
-uint16_t textColumnCount = 0;
+
 int16_t  scrollOffset = 0;
 
 constexpr uint8_t  SPINNER_X = WIDTH - 3;   // columns 29..31
@@ -48,28 +53,28 @@ const Pixel SPIN_PERIMETER[8] = {
 const uint8_t UP_ARROW[]   = {0x04, 0x06, 0x7F, 0x06, 0x04};
 const uint8_t DOWN_ARROW[] = {0x10, 0x30, 0x7F, 0x30, 0x10};
 
-void emitChar(const uint8_t* src, uint8_t len) {
-    for (uint8_t j = 0; j < len && textColumnCount < MAX_TEXT_COLUMNS; ++j) {
-        textColumns[textColumnCount++] = src[j];
+void emitInto(uint8_t* outCols, uint16_t& outCount, const uint8_t* src, uint8_t len) {
+    for (uint8_t j = 0; j < len && outCount < MAX_TEXT_COLUMNS; ++j) {
+        outCols[outCount++] = src[j];
     }
 }
 
-void rebuildTextColumns() {
-    textColumnCount = 0;
+void buildColumns(const char* text, uint8_t* outCols, uint16_t& outCount) {
+    outCount = 0;
     uint8_t charBuf[16];
-    for (size_t i = 0; scrollText[i] != '\0'; ++i) {
-        uint8_t c = (uint8_t)scrollText[i];
+    for (size_t i = 0; text[i] != '\0'; ++i) {
+        uint8_t c = (uint8_t)text[i];
         if (c == 0x80) {
-            emitChar(UP_ARROW, sizeof(UP_ARROW));
+            emitInto(outCols, outCount, UP_ARROW, sizeof(UP_ARROW));
         } else if (c == 0x81) {
-            emitChar(DOWN_ARROW, sizeof(DOWN_ARROW));
+            emitInto(outCols, outCount, DOWN_ARROW, sizeof(DOWN_ARROW));
         } else if (c == 0x82) {
             // narrow space: 0 glyph columns; the trailing spacer below gives 1 col gap
         } else {
             uint8_t w = mx.getChar(c, sizeof(charBuf), charBuf);
-            emitChar(charBuf, w);
+            emitInto(outCols, outCount, charBuf, w);
         }
-        if (textColumnCount < MAX_TEXT_COLUMNS) textColumns[textColumnCount++] = 0;
+        if (outCount < MAX_TEXT_COLUMNS) outCols[outCount++] = 0;
     }
 }
 
@@ -112,41 +117,55 @@ void knightRiderStep(uint32_t /*now*/) {
 void setScrollText(const char* text) {
     strncpy(scrollText, text, MAX_SCROLL_TEXT);
     scrollText[MAX_SCROLL_TEXT] = '\0';
-    rebuildTextColumns();
+    buildColumns(scrollText, scrollCols, scrollCount);
     scrollOffset = -WIDTH;
     hasPending = false;
 }
 
 void queueScrollText(const char* text) {
-    if (textColumnCount == 0) {
+    if (scrollCount == 0) {
         setScrollText(text);
         return;
     }
     strncpy(pendingText, text, MAX_SCROLL_TEXT);
     pendingText[MAX_SCROLL_TEXT] = '\0';
+    buildColumns(pendingText, pendingCols, pendingCount);
     hasPending = true;
 }
 
 void scrollStep(uint32_t /*now*/) {
-    if (textColumnCount == 0) { clear(); return; }
+    if (scrollCount == 0) { clear(); return; }
 
     clear();
+
+    // Render "current" text, and start rendering "next" after an inter-text gap
+    // so the next iteration begins entering at the right while the current is
+    // still partially visible on the left.
+    const uint8_t* nextCols  = hasPending ? pendingCols  : scrollCols;
+    uint16_t       nextCount = hasPending ? pendingCount : scrollCount;
+    int16_t        nextStart = (int16_t)scrollCount + INTER_TEXT_GAP;
+
     for (uint8_t c = 0; c < WIDTH; ++c) {
         int16_t src = scrollOffset + c;
-        if (src >= 0 && src < (int16_t)textColumnCount) {
-            fb[c] = textColumns[src];
+        if (src >= 0 && src < (int16_t)scrollCount) {
+            fb[c] = scrollCols[src];
+        } else if (src >= nextStart) {
+            int16_t nsrc = src - nextStart;
+            if (nsrc < (int16_t)nextCount) {
+                fb[c] = nextCols[nsrc];
+            }
         }
     }
 
     scrollOffset++;
-    if (scrollOffset >= (int16_t)textColumnCount) {
+    if (scrollOffset >= nextStart) {
         if (hasPending) {
-            strncpy(scrollText, pendingText, MAX_SCROLL_TEXT);
-            scrollText[MAX_SCROLL_TEXT] = '\0';
-            rebuildTextColumns();
+            memcpy(scrollCols, pendingCols, pendingCount);
+            scrollCount = pendingCount;
+            strncpy(scrollText, pendingText, MAX_SCROLL_TEXT + 1);
             hasPending = false;
         }
-        scrollOffset = -WIDTH;
+        scrollOffset = 0;   // continue from start of the (possibly promoted) text
     }
 }
 

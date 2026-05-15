@@ -2,6 +2,16 @@
 
 ESP8266 firmware that displays the current BTC/NZD price and 24h change on a 4-panel MAX7219 8x8 LED matrix (32x8 total) as a scrolling ticker.
 
+## Data source
+
+Price and 24-hour change come from the [CoinGecko public API](https://www.coingecko.com/api/documentation), polled once every 60 seconds via HTTPS:
+
+```
+GET https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=nzd&include_24hr_change=true
+```
+
+No API key required. TLS certificate validation is disabled (`setInsecure()`) — acceptable for a hobby project displaying public data, and avoids the maintenance burden of pinning a root CA.
+
 ## Hardware
 
 - **MCU:** ESP-12E module ("ESP8266mod" by AI-Thinker) on a NodeMCU v1.0 development board.
