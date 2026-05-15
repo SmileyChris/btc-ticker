@@ -18,4 +18,14 @@ void setScrollText(const char* text);
 // Advance scroll by one column at a fixed interval, redraw framebuffer.
 void scrollStep(uint32_t now);
 
+// Show/hide the 3x3 inverted-rotating spinner overlay in the top-right corner.
+void setSpinnerActive(bool active);
+
+// Advance spinner rotation; safe to call every loop tick. No-op if inactive.
+void spinnerStep(uint32_t now);
+
+// Draw spinner pixels onto the current framebuffer. Call AFTER scrollStep
+// and BEFORE display::update() to overlay the spinner on top of the text.
+void drawSpinnerOverlay();
+
 }  // namespace display

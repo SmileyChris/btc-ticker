@@ -28,6 +28,23 @@ uint16_t textColumnCount = 0;
 uint32_t scrollLastStep = 0;
 int16_t  scrollOffset = 0;
 
+constexpr uint32_t SPINNER_STEP_MS = 100;
+constexpr uint8_t  SPINNER_X = WIDTH - 3;   // columns 29..31
+constexpr uint8_t  SPINNER_Y = 0;           // rows 0..2
+
+bool     spinnerActive = false;
+uint32_t spinnerLastStep = 0;
+uint8_t  spinnerGap = 0;                    // 0..7, position of dark pixel
+
+// Clockwise perimeter positions of a 3x3, starting at top-left:
+struct Pixel { uint8_t dx; uint8_t dy; };
+const Pixel SPIN_PERIMETER[8] = {
+    {0,0}, {1,0}, {2,0},
+    {2,1},
+    {2,2}, {1,2}, {0,2},
+    {0,1},
+};
+
 void rebuildTextColumns() {
     textColumnCount = 0;
     uint8_t charBuf[16];
@@ -78,7 +95,6 @@ void knightRiderStep(uint32_t now) {
     if (krPos >= (int8_t)WIDTH - 1) { krPos = WIDTH - 1; krDir = -1; }
     else if (krPos <= 0)            { krPos = 0;         krDir = 1;  }
 
-    update();
 }
 
 void setScrollText(const char* text) {
@@ -93,7 +109,7 @@ void scrollStep(uint32_t now) {
     if (now - scrollLastStep < SCROLL_INTERVAL_MS) return;
     scrollLastStep = now;
 
-    if (textColumnCount == 0) { clear(); update(); return; }
+    if (textColumnCount == 0) { clear(); return; }
 
     clear();
     for (uint8_t c = 0; c < WIDTH; ++c) {
@@ -105,8 +121,27 @@ void scrollStep(uint32_t now) {
 
     scrollOffset++;
     if (scrollOffset >= (int16_t)textColumnCount) scrollOffset = -WIDTH;
+}
 
-    update();
+void setSpinnerActive(bool active) {
+    spinnerActive = active;
+}
+
+void spinnerStep(uint32_t now) {
+    if (!spinnerActive) return;
+    if (now - spinnerLastStep < SPINNER_STEP_MS) return;
+    spinnerLastStep = now;
+    spinnerGap = (spinnerGap + 1) & 0x07;
+}
+
+void drawSpinnerOverlay() {
+    if (!spinnerActive) return;
+    for (uint8_t i = 0; i < 8; ++i) {
+        if (i == spinnerGap) continue;
+        uint8_t col = SPINNER_X + SPIN_PERIMETER[i].dx;
+        uint8_t row = SPINNER_Y + SPIN_PERIMETER[i].dy;
+        fb[col] |= (1 << row);
+    }
 }
 
 }  // namespace display
