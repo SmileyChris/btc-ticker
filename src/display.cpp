@@ -200,4 +200,8 @@ bool hasPendingSwap() {
     return hasPending;
 }
 
+bool pendingPastHalf() {
+    return hasPending && scrollOffset >= (int16_t)(scrollCount / 2);
+}
+
 }  // namespace display

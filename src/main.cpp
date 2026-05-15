@@ -72,11 +72,13 @@ void displayTick() {
             break;
     }
 
-    // Spinner clears only after the post-fetch tail elapses AND any queued
-    // text swap has actually been applied to the visible scroll.
+    // Spinner clears after the post-fetch tail elapses AND either:
+    //   - there's no pending swap (first fetch / steady state), or
+    //   - the queued swap is well underway: current text's first half has
+    //     scrolled off, so the user has clearly seen the spinner.
     if (fetchEndedAt != 0
         && now - fetchEndedAt >= SPINNER_TAIL_MS
-        && !display::hasPendingSwap()) {
+        && (!display::hasPendingSwap() || display::pendingPastHalf())) {
         display::setSpinnerActive(false);
     }
 

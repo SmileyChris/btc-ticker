@@ -37,4 +37,8 @@ void drawSpinnerOverlay();
 // True if queueScrollText has stored text that hasn't yet been swapped in.
 bool hasPendingSwap();
 
+// True if there is a pending swap AND the current text's first half has
+// already scrolled off the left edge.
+bool pendingPastHalf();
+
 }  // namespace display
