@@ -54,6 +54,71 @@ const Pixel SPIN_PERIMETER[8] = {
 const uint8_t UP_ARROW[]   = {0x04, 0x06, 0x7F, 0x06, 0x04};
 const uint8_t DOWN_ARROW[] = {0x10, 0x30, 0x7F, 0x30, 0x10};
 
+// Forward declaration so the custom-glyph lookup below can call emitInto,
+// which is defined further down with the rest of the column-builder helpers.
+void emitInto(uint8_t* outCols, uint16_t& outCount, const uint8_t* src, uint8_t len);
+
+// Custom 5x8 glyphs for the subset of characters in the ticker text. These
+// use the full 8-pixel height; the rest of the text (e.g. '$', space) falls
+// through to the MD_MAX72XX library's default 5x7 font.
+// Each entry is column-major, bit 0 = top row.
+struct Glyph { const uint8_t* data; uint8_t width; };
+#define G(name, ...) const uint8_t name[] = { __VA_ARGS__ }
+
+G(G_B,  0xFF, 0x89, 0x89, 0x76);
+G(G_T,  0x01, 0x01, 0xFF, 0x01, 0x01);
+G(G_C,  0x7E, 0x81, 0x81, 0x81, 0x42);
+G(G_N,  0xFF, 0x06, 0x18, 0x60, 0xFF);
+G(G_Z,  0xE1, 0x91, 0x89, 0x85, 0x83);
+G(G_U,  0x7F, 0x80, 0x80, 0x80, 0x7F);
+G(G_S,  0x46, 0x89, 0x89, 0x89, 0x71);
+G(G_k,  0xFF, 0x10, 0x28, 0x44, 0x80);
+G(G_PCT,0xC2, 0xC4, 0x18, 0x23, 0x43);
+G(G_LP, 0x3C, 0x42, 0x81);
+G(G_RP, 0x81, 0x42, 0x3C);
+G(G_0,  0x7E, 0x81, 0x81, 0x81, 0x7E);
+G(G_1,  0x84, 0x82, 0xFF, 0x80, 0x80);
+G(G_2,  0xC2, 0xA1, 0x91, 0x89, 0x86);
+G(G_3,  0x42, 0x81, 0x91, 0x91, 0x6E);
+G(G_4,  0x30, 0x28, 0x24, 0xFF, 0x20);
+G(G_5,  0x4F, 0x89, 0x89, 0x89, 0x71);
+G(G_6,  0x7E, 0x89, 0x89, 0x89, 0x72);
+G(G_7,  0x01, 0xE1, 0x11, 0x09, 0x07);
+G(G_8,  0x76, 0x89, 0x89, 0x89, 0x76);
+G(G_9,  0x4E, 0x91, 0x91, 0x91, 0x7E);
+
+#undef G
+
+bool emitCustomGlyph(uint8_t c, uint8_t* outCols, uint16_t& outCount) {
+    const uint8_t* d = nullptr; uint8_t w = 0;
+    switch (c) {
+        case 'B': d = G_B;  w = sizeof(G_B);  break;
+        case 'T': d = G_T;  w = sizeof(G_T);  break;
+        case 'C': d = G_C;  w = sizeof(G_C);  break;
+        case 'N': d = G_N;  w = sizeof(G_N);  break;
+        case 'Z': d = G_Z;  w = sizeof(G_Z);  break;
+        case 'U': d = G_U;  w = sizeof(G_U);  break;
+        case 'S': d = G_S;  w = sizeof(G_S);  break;
+        case 'k': d = G_k;  w = sizeof(G_k);  break;
+        case '%': d = G_PCT;w = sizeof(G_PCT);break;
+        case '(': d = G_LP; w = sizeof(G_LP); break;
+        case ')': d = G_RP; w = sizeof(G_RP); break;
+        case '0': d = G_0;  w = sizeof(G_0);  break;
+        case '1': d = G_1;  w = sizeof(G_1);  break;
+        case '2': d = G_2;  w = sizeof(G_2);  break;
+        case '3': d = G_3;  w = sizeof(G_3);  break;
+        case '4': d = G_4;  w = sizeof(G_4);  break;
+        case '5': d = G_5;  w = sizeof(G_5);  break;
+        case '6': d = G_6;  w = sizeof(G_6);  break;
+        case '7': d = G_7;  w = sizeof(G_7);  break;
+        case '8': d = G_8;  w = sizeof(G_8);  break;
+        case '9': d = G_9;  w = sizeof(G_9);  break;
+        default: return false;
+    }
+    emitInto(outCols, outCount, d, w);
+    return true;
+}
+
 void emitInto(uint8_t* outCols, uint16_t& outCount, const uint8_t* src, uint8_t len) {
     for (uint8_t j = 0; j < len && outCount < MAX_TEXT_COLUMNS; ++j) {
         outCols[outCount++] = src[j];
@@ -71,6 +136,8 @@ void buildColumns(const char* text, uint8_t* outCols, uint16_t& outCount) {
             emitInto(outCols, outCount, DOWN_ARROW, sizeof(DOWN_ARROW));
         } else if (c == 0x82) {
             // narrow space: 0 glyph columns; the trailing spacer below gives 1 col gap
+        } else if (emitCustomGlyph(c, outCols, outCount)) {
+            // custom 5x8 glyph emitted
         } else {
             uint8_t w = mx.getChar(c, sizeof(charBuf), charBuf);
             emitInto(outCols, outCount, charBuf, w);

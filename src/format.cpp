@@ -16,7 +16,7 @@ void formatTicker(char* out, size_t outSize, double nzd, double usd, double perc
     formatChange(changeBuf, sizeof(changeBuf), percent);
     long nzdK = (long)llround(nzd / 1000.0);
     long usdK = (long)llround(usd / 1000.0);
-    // 0x82 = 1-px narrow space between currency prefix and digits.
-    snprintf(out, outSize, "BTC %s  NZ$\x82%ldk (US\x82%ldk)",
+    // 0x82 = 1-px narrow space between currency prefix / number / unit.
+    snprintf(out, outSize, "BTC %s  NZ$\x82%ld\x82k   USD\x82%ld\x82k",
              changeBuf, nzdK, usdK);
 }

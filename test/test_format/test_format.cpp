@@ -32,19 +32,19 @@ void test_formatChange_rounds(void) {
 void test_formatTicker_basic(void) {
     char buf[48];
     formatTicker(buf, sizeof(buf), 109234.0, 67234.0, 2.9);
-    TEST_ASSERT_EQUAL_STRING("BTC \x80""2.9%  NZ$\x82""109k (US\x82""67k)", buf);
+    TEST_ASSERT_EQUAL_STRING("BTC \x80""2.9%  NZ$\x82""109\x82""k   USD\x82""67\x82""k", buf);
 }
 
 void test_formatTicker_rounds_thousands(void) {
     char buf[48];
     formatTicker(buf, sizeof(buf), 109678.0, 95345.0, -1.2);
-    TEST_ASSERT_EQUAL_STRING("BTC \x81""1.2%  NZ$\x82""110k (US\x82""95k)", buf);
+    TEST_ASSERT_EQUAL_STRING("BTC \x81""1.2%  NZ$\x82""110\x82""k   USD\x82""95\x82""k", buf);
 }
 
 void test_formatTicker_zero(void) {
     char buf[48];
     formatTicker(buf, sizeof(buf), 0.0, 0.0, 0.0);
-    TEST_ASSERT_EQUAL_STRING("BTC \x80""0.0%  NZ$\x82""0k (US\x82""0k)", buf);
+    TEST_ASSERT_EQUAL_STRING("BTC \x80""0.0%  NZ$\x82""0\x82""k   USD\x82""0\x82""k", buf);
 }
 
 int main(int, char**) {
