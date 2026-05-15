@@ -6,6 +6,10 @@
 #include "api.h"
 #include "format.h"
 
+// Temporary glyph showcase: scrolls every custom glyph + the arrows + decimal
+// without doing any network work. Comment out for normal operation.
+#define GLYPH_TEST 1
+
 namespace {
 
 enum class State { CONNECTING, PROVISIONING, TICKER };
@@ -97,12 +101,24 @@ void setup() {
 
     display::begin();
     display::setIntensity(3);
+
+#ifdef GLYPH_TEST
+    display::setScrollText("B T C N Z U S D 0 1 2 3 4 5 6 7 8 9 . % ( ) k $ \x80 \x81");
+    state = State::TICKER;
+    firstFetchDone = true;
+#else
     enterConnecting(millis());
+#endif
 
     displayTicker.attach_ms(DISPLAY_TICK_MS, displayTick);
 }
 
 void loop() {
+#ifdef GLYPH_TEST
+    yield();
+    return;
+#endif
+
     uint32_t now = millis();
 
     switch (state) {
