@@ -11,6 +11,11 @@ constexpr char URL[] =
     "?ids=bitcoin&vs_currencies=nzd&include_24hr_change=true";
 constexpr uint16_t HTTP_TIMEOUT_MS = 8000;
 
+// Persisted across calls. BearSSL fills this in after the first successful
+// handshake; subsequent connects skip key exchange and resume the session,
+// cutting fetch time from ~500ms to ~50-150ms.
+BearSSL::Session tlsSession;
+
 }  // namespace
 
 namespace api {
@@ -23,6 +28,7 @@ bool fetchPrice(float& nzdOut, float& change24hOut) {
 
     std::unique_ptr<BearSSL::WiFiClientSecure> client(new BearSSL::WiFiClientSecure);
     client->setInsecure();
+    client->setSession(&tlsSession);   // resume previous TLS session if available
 
     HTTPClient http;
     http.setTimeout(HTTP_TIMEOUT_MS);
