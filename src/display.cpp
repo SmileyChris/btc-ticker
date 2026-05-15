@@ -72,6 +72,7 @@ G(G_N,  0xFF, 0x06, 0x18, 0x60, 0xFF);
 G(G_Z,  0xE1, 0x91, 0x89, 0x85, 0x83);
 G(G_U,  0x7F, 0x80, 0x80, 0x80, 0x7F);
 G(G_S,  0x46, 0x89, 0x89, 0x89, 0x71);
+G(G_D,  0xFF, 0x81, 0x81, 0x81, 0x7E);
 G(G_k,  0xFF, 0x10, 0x28, 0x44, 0x80);
 G(G_PCT,0xC2, 0xC4, 0x18, 0x23, 0x43);
 G(G_LP, 0x3C, 0x42, 0x81);
@@ -99,6 +100,7 @@ bool emitCustomGlyph(uint8_t c, uint8_t* outCols, uint16_t& outCount) {
         case 'Z': d = G_Z;  w = sizeof(G_Z);  break;
         case 'U': d = G_U;  w = sizeof(G_U);  break;
         case 'S': d = G_S;  w = sizeof(G_S);  break;
+        case 'D': d = G_D;  w = sizeof(G_D);  break;
         case 'k': d = G_k;  w = sizeof(G_k);  break;
         case '%': d = G_PCT;w = sizeof(G_PCT);break;
         case '(': d = G_LP; w = sizeof(G_LP); break;
