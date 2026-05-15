@@ -30,6 +30,7 @@ char     pendingText[MAX_SCROLL_TEXT + 1] = {0};
 uint8_t  pendingCols[MAX_TEXT_COLUMNS];
 uint16_t pendingCount = 0;
 bool     hasPending = false;
+int16_t  pendingQueuedAtOffset = 0;     // scrollOffset value when pending was queued
 
 int16_t  scrollOffset = 0;
 
@@ -130,6 +131,7 @@ void queueScrollText(const char* text) {
     strncpy(pendingText, text, MAX_SCROLL_TEXT);
     pendingText[MAX_SCROLL_TEXT] = '\0';
     buildColumns(pendingText, pendingCols, pendingCount);
+    pendingQueuedAtOffset = scrollOffset;
     hasPending = true;
 }
 
@@ -201,7 +203,11 @@ bool hasPendingSwap() {
 }
 
 bool pendingPastHalf() {
-    return hasPending && scrollOffset >= (int16_t)(scrollCount / 2);
+    if (!hasPending) return false;
+    int16_t cycle = (int16_t)scrollCount + INTER_TEXT_GAP;
+    int16_t advanced = scrollOffset - pendingQueuedAtOffset;
+    if (advanced < 0) advanced += cycle;
+    return advanced >= (int16_t)(scrollCount / 2);
 }
 
 }  // namespace display
