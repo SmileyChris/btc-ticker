@@ -98,10 +98,19 @@ void setIntensity(uint8_t level) {
     mx.control(MD_MAX72XX::INTENSITY, level);
 }
 
+static inline uint8_t reverseBits(uint8_t b) {
+    b = ((b & 0xF0) >> 4) | ((b & 0x0F) << 4);
+    b = ((b & 0xCC) >> 2) | ((b & 0x33) << 2);
+    b = ((b & 0xAA) >> 1) | ((b & 0x55) << 1);
+    return b;
+}
+
 void update() {
+    // Display is mounted upside-down: flip column mapping (c instead of WIDTH-1-c)
+    // and reverse each column's bit order (row 0 -> row 7).
     mx.control(MD_MAX72XX::UPDATE, MD_MAX72XX::OFF);
     for (uint8_t c = 0; c < WIDTH; ++c) {
-        mx.setColumn(WIDTH - 1 - c, fb[c]);
+        mx.setColumn(c, reverseBits(fb[c]));
     }
     mx.control(MD_MAX72XX::UPDATE, MD_MAX72XX::ON);
 }
