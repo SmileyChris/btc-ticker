@@ -13,12 +13,11 @@ MD_MAX72XX mx(HARDWARE_TYPE, CS_PIN, NUM_DEVICES);
 
 uint8_t fb[WIDTH];
 
-constexpr uint32_t KR_STEP_MS = 50;
-uint32_t krLastStep = 0;
+// Animation cadence is driven by the caller (a Ticker in main.cpp). Each
+// *Step() advances by exactly one unit per call; no internal throttling.
 int8_t krPos = 0;
 int8_t krDir = 1;
 
-constexpr uint32_t SCROLL_INTERVAL_MS = 100;
 constexpr size_t  MAX_SCROLL_TEXT = 64;
 constexpr size_t  MAX_TEXT_COLUMNS = MAX_SCROLL_TEXT * 8;
 
@@ -27,15 +26,12 @@ char     pendingText[MAX_SCROLL_TEXT + 1] = {0};
 bool     hasPending = false;
 uint8_t  textColumns[MAX_TEXT_COLUMNS];
 uint16_t textColumnCount = 0;
-uint32_t scrollLastStep = 0;
 int16_t  scrollOffset = 0;
 
-constexpr uint32_t SPINNER_STEP_MS = 100;
 constexpr uint8_t  SPINNER_X = WIDTH - 3;   // columns 29..31
 constexpr uint8_t  SPINNER_Y = 0;           // rows 0..2
 
 bool     spinnerActive = false;
-uint32_t spinnerLastStep = 0;
 uint8_t  spinnerGap = 0;                    // 0..7, position of dark pixel
 
 // Clockwise perimeter positions of a 3x3, starting at top-left:
@@ -104,17 +100,13 @@ void update() {
     mx.control(MD_MAX72XX::UPDATE, MD_MAX72XX::ON);
 }
 
-void knightRiderStep(uint32_t now) {
-    if (now - krLastStep < KR_STEP_MS) return;
-    krLastStep = now;
-
+void knightRiderStep(uint32_t /*now*/) {
     clear();
     fb[krPos] = 0xFF;
 
     krPos += krDir;
     if (krPos >= (int8_t)WIDTH - 1) { krPos = WIDTH - 1; krDir = -1; }
     else if (krPos <= 0)            { krPos = 0;         krDir = 1;  }
-
 }
 
 void setScrollText(const char* text) {
@@ -122,7 +114,6 @@ void setScrollText(const char* text) {
     scrollText[MAX_SCROLL_TEXT] = '\0';
     rebuildTextColumns();
     scrollOffset = -WIDTH;
-    scrollLastStep = 0;
     hasPending = false;
 }
 
@@ -136,10 +127,7 @@ void queueScrollText(const char* text) {
     hasPending = true;
 }
 
-void scrollStep(uint32_t now) {
-    if (now - scrollLastStep < SCROLL_INTERVAL_MS) return;
-    scrollLastStep = now;
-
+void scrollStep(uint32_t /*now*/) {
     if (textColumnCount == 0) { clear(); return; }
 
     clear();
@@ -166,10 +154,8 @@ void setSpinnerActive(bool active) {
     spinnerActive = active;
 }
 
-void spinnerStep(uint32_t now) {
+void spinnerStep(uint32_t /*now*/) {
     if (!spinnerActive) return;
-    if (now - spinnerLastStep < SPINNER_STEP_MS) return;
-    spinnerLastStep = now;
     spinnerGap = (spinnerGap + 1) & 0x07;
 }
 
