@@ -1,13 +1,13 @@
 # btc-ticker
 
-ESP8266 firmware that displays the current BTC/NZD price and 24h change on a 4-panel MAX7219 8x8 LED matrix (32x8 total) as a scrolling ticker.
+ESP8266 firmware that displays the BTC price in NZD and USD plus the 24h change on a 4-panel MAX7219 8x8 LED matrix (32x8 total) as a scrolling ticker.
 
 ## Data source
 
-Price and 24-hour change come from the [CoinGecko public API](https://www.coingecko.com/api/documentation), polled once every 60 seconds via HTTPS:
+Prices (NZD and USD) and 24-hour change (vs NZD) come from the [CoinGecko public API](https://www.coingecko.com/api/documentation), polled once every 60 seconds via HTTPS:
 
 ```
-GET https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=nzd&include_24hr_change=true
+GET https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=nzd,usd&include_24hr_change=true
 ```
 
 No API key required. TLS certificate validation is disabled (`setInsecure()`) — acceptable for a hobby project displaying public data, and avoids the maintenance burden of pinning a root CA.
@@ -59,5 +59,5 @@ If you need to change networks, either flash a fresh ESP, or run `WiFi.disconnec
 ## Display behaviour
 
 - Boot / WiFi reconnect: a single column sweeps left↔right across all 32 columns ("Knight Rider").
-- Ticker: `BTC NZ$67,234  +2.3%` scrolls right-to-left, looping forever.
+- Ticker: displays the 24h change (with an up/down arrow glyph), then the NZD and USD prices rounded to thousands with a `k` suffix — e.g. `BTC ↑2.3%  NZ$109k   USD$67k` — scrolling right-to-left, looping forever.
 - During each 60 s price refresh, a 3x3 "rotating gap" spinner appears in the top-right corner overlaying the ticker.
