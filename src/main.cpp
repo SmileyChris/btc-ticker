@@ -19,6 +19,8 @@ constexpr uint32_t PROVISIONING_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t FETCH_INTERVAL_MS              = 60000;
 constexpr uint32_t SPINNER_TAIL_MS                = 300;
 constexpr uint32_t DISPLAY_TICK_MS                = 100;
+constexpr uint32_t SPARKLINE_SAMPLE_INTERVAL_MS   = 21600000;  // 6 h
+constexpr uint8_t  SPARKLINE_MAX_SAMPLES          = 28;        // 7 d × 4/d
 
 State    state               = State::CONNECTING;
 uint32_t connectStarted      = 0;
@@ -27,6 +29,22 @@ uint32_t lastFetchStart      = 0;
 uint32_t fetchEndedAt        = 0;
 bool     firstFetchDone      = false;
 char     scrollBuf[48]       = {0};
+
+float    sparklinePrices[SPARKLINE_MAX_SAMPLES] = {0};
+uint8_t  sparklineCount = 0;
+uint8_t  sparklineIndex = 0;
+uint32_t lastSparklineSample = 0;
+
+void sampleSparkline(float nzd) {
+    uint32_t now = millis();
+    if (lastSparklineSample != 0
+        && now - lastSparklineSample < SPARKLINE_SAMPLE_INTERVAL_MS)
+        return;
+    lastSparklineSample = now;
+    sparklinePrices[sparklineIndex] = nzd;
+    sparklineIndex = (sparklineIndex + 1) % SPARKLINE_MAX_SAMPLES;
+    if (sparklineCount < SPARKLINE_MAX_SAMPLES) sparklineCount++;
+}
 
 Ticker displayTicker;
 
@@ -58,7 +76,8 @@ bool doFetch(uint32_t now) {
 
     if (ok) {
         formatTicker(scrollBuf, sizeof(scrollBuf), nzd, usd, change);
-        display::queueScrollText(scrollBuf);
+        sampleSparkline(nzd);
+        display::queueTickerText(scrollBuf, sparklinePrices, sparklineCount);
     }
     fetchEndedAt = millis();
     return ok;

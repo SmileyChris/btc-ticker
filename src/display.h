@@ -41,4 +41,15 @@ bool hasPendingSwap();
 // already scrolled off the left edge.
 bool pendingPastHalf();
 
+// Set or queue ticker text with an optional weekly sparkline appended after
+// the price text. The combined buffer scrolls continuously:
+// price text → gap → "Wkly" sparkline → gap → (wrap).
+// Pass sparklineCount=0 for price-only (no sparkline).
+void setTickerText(const char* priceText,
+                   const float* sparklinePrices,
+                   uint8_t sparklineCount);
+void queueTickerText(const char* priceText,
+                     const float* sparklinePrices,
+                     uint8_t sparklineCount);
+
 }  // namespace display

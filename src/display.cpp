@@ -129,6 +129,50 @@ void emitInto(uint8_t* outCols, uint16_t& outCount, const uint8_t* src, uint8_t 
     }
 }
 
+// Forward declaration so appendSparkline can call buildColumns.
+void buildColumns(const char* text, uint8_t* outCols, uint16_t& outCount);
+
+// Append sparkline label + data columns to an existing column buffer.
+// Caller has already set outCount. Does nothing if count == 0.
+static void appendSparkline(const float* prices, uint8_t count,
+                            uint8_t* outCols, uint16_t& outCount) {
+    if (count == 0) return;
+
+    // Normalize prices to 0..7 range.
+    float minP = prices[0], maxP = prices[0];
+    for (uint8_t i = 1; i < count; i++) {
+        if (prices[i] < minP) minP = prices[i];
+        if (prices[i] > maxP) maxP = prices[i];
+    }
+    float range = maxP - minP;
+    if (range < 0.01f) range = 1.0f;
+
+    // Gap before sparkline.
+    for (uint8_t i = 0; i < 8 && outCount < MAX_TEXT_COLUMNS; i++)
+        outCols[outCount++] = 0;
+
+    // "Wkly" label using existing column builder.
+    {
+        uint8_t  labelCols[64];
+        uint16_t labelCount;
+        buildColumns("Wkly", labelCols, labelCount);
+        for (uint16_t i = 0; i < labelCount && outCount < MAX_TEXT_COLUMNS; i++)
+            outCols[outCount++] = labelCols[i];
+    }
+
+    // Sparkline data columns (one per sample, 0–8 pixels from bottom).
+    for (uint8_t i = 0; i < count && outCount < MAX_TEXT_COLUMNS; i++) {
+        float   normalized = (prices[i] - minP) / range;
+        uint8_t height     = (uint8_t)(normalized * 7.0f + 0.5f);
+        uint8_t col        = (height > 0) ? ((1U << (height + 1)) - 1) : 0;
+        outCols[outCount++] = col;
+    }
+
+    // Gap after sparkline.
+    for (uint8_t i = 0; i < 8 && outCount < MAX_TEXT_COLUMNS; i++)
+        outCols[outCount++] = 0;
+}
+
 void buildColumns(const char* text, uint8_t* outCols, uint16_t& outCount) {
     outCount = 0;
     uint8_t charBuf[16];
@@ -280,6 +324,32 @@ void drawSpinnerOverlay() {
 
 bool hasPendingSwap() {
     return hasPending;
+}
+
+void setTickerText(const char* priceText,
+                   const float* sparklinePrices,
+                   uint8_t sparklineCount) {
+    buildColumns(priceText, scrollCols, scrollCount);
+    appendSparkline(sparklinePrices, sparklineCount, scrollCols, scrollCount);
+    strncpy(scrollText, priceText, MAX_SCROLL_TEXT);
+    scrollText[MAX_SCROLL_TEXT] = '\0';
+    scrollOffset = -WIDTH;
+    hasPending = false;
+}
+
+void queueTickerText(const char* priceText,
+                     const float* sparklinePrices,
+                     uint8_t sparklineCount) {
+    if (scrollCount == 0) {
+        setTickerText(priceText, sparklinePrices, sparklineCount);
+        return;
+    }
+    buildColumns(priceText, pendingCols, pendingCount);
+    appendSparkline(sparklinePrices, sparklineCount, pendingCols, pendingCount);
+    strncpy(pendingText, priceText, MAX_SCROLL_TEXT);
+    pendingText[MAX_SCROLL_TEXT] = '\0';
+    pendingQueuedAtOffset = scrollOffset;
+    hasPending = true;
 }
 
 bool pendingPastHalf() {
