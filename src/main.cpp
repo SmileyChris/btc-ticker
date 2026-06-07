@@ -14,13 +14,15 @@ namespace {
 
 enum class State { CONNECTING, PROVISIONING, TICKER };
 
-constexpr uint32_t PROVISIONING_TIMEOUT_MS = 15000;
-constexpr uint32_t FETCH_INTERVAL_MS       = 60000;
-constexpr uint32_t SPINNER_TAIL_MS         = 300;
-constexpr uint32_t DISPLAY_TICK_MS         = 100;
+constexpr uint32_t PROVISIONING_TIMEOUT_MS       = 30000;
+constexpr uint32_t PROVISIONING_RETRY_INTERVAL_MS = 30000;
+constexpr uint32_t FETCH_INTERVAL_MS              = 60000;
+constexpr uint32_t SPINNER_TAIL_MS                = 300;
+constexpr uint32_t DISPLAY_TICK_MS                = 100;
 
 State    state               = State::CONNECTING;
 uint32_t connectStarted      = 0;
+uint32_t provisioningStarted = 0;
 uint32_t lastFetchStart      = 0;
 uint32_t fetchEndedAt        = 0;
 bool     firstFetchDone      = false;
@@ -35,8 +37,9 @@ void enterConnecting(uint32_t now) {
     WiFi.begin();
 }
 
-void enterProvisioning() {
+void enterProvisioning(uint32_t now) {
     state = State::PROVISIONING;
+    provisioningStarted = now;
     wifi_provision::printPrompt();
 }
 
@@ -136,11 +139,23 @@ void loop() {
                     }
                 }
             } else if (now - connectStarted >= PROVISIONING_TIMEOUT_MS) {
-                enterProvisioning();
+                enterProvisioning(now);
             }
             break;
 
         case State::PROVISIONING: {
+            // If WiFi came back on its own, recover automatically.
+            if (WiFi.status() == WL_CONNECTED) {
+                Serial.println(F("[btc-ticker] WiFi recovered, leaving provisioning"));
+                wifi_provision::reset();
+                if (firstFetchDone) {
+                    state = State::TICKER;
+                } else {
+                    enterConnecting(now);
+                }
+                break;
+            }
+
             String ssid, pass;
             if (wifi_provision::readCredsNonBlocking(ssid, pass)) {
                 Serial.print(F("[btc-ticker] saving creds for SSID: "));
@@ -148,6 +163,14 @@ void loop() {
                 WiFi.begin(ssid.c_str(), pass.c_str());
                 wifi_provision::reset();
                 enterConnecting(now);
+                break;
+            }
+
+            // Periodically retry saved credentials while waiting for Serial.
+            if (now - provisioningStarted >= PROVISIONING_RETRY_INTERVAL_MS) {
+                Serial.println(F("[btc-ticker] retrying saved WiFi credentials..."));
+                provisioningStarted = now;
+                WiFi.begin();
             }
             break;
         }
