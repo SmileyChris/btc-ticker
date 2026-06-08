@@ -151,20 +151,36 @@ static void appendSparkline(const float* prices, uint8_t count,
     for (uint8_t i = 0; i < 8 && outCount < MAX_TEXT_COLUMNS; i++)
         outCols[outCount++] = 0;
 
-    // "Wkly" label using existing column builder.
+    // "BTC wkly" label using existing column builder.
     {
-        uint8_t  labelCols[64];
+        uint8_t  labelCols[96];
         uint16_t labelCount;
-        buildColumns("Wkly", labelCols, labelCount);
+        buildColumns("BTC wkly", labelCols, labelCount);
         for (uint16_t i = 0; i < labelCount && outCount < MAX_TEXT_COLUMNS; i++)
             outCols[outCount++] = labelCols[i];
     }
 
-    // Sparkline data columns (one per sample, 0–8 pixels from bottom).
-    for (uint8_t i = 0; i < count && outCount < MAX_TEXT_COLUMNS; i++) {
+    // Compute heights first so we can connect adjacent points.
+    uint8_t heights[28];  // SPARKLINE_MAX_SAMPLES
+    for (uint8_t i = 0; i < count; i++) {
         float   normalized = (prices[i] - minP) / range;
-        uint8_t height     = (uint8_t)(normalized * 7.0f + 0.5f);
-        uint8_t col        = (height > 0) ? ((1U << (height + 1)) - 1) : 0;
+        heights[i] = (uint8_t)(normalized * 7.0f + 0.5f);
+    }
+
+    // Invert heights to match the display's reverseBits() orientation.
+    // The display applies reverseBits to every column; text glyphs are
+    // pre-designed for this but raw sparkline columns aren't.
+    // height 0 → bit 7 (visual bottom), height 7 → bit 0 (visual top).
+    for (uint8_t i = 0; i < count; i++)
+        heights[i] = 7 - heights[i];
+
+    // Emit columns that connect adjacent points.
+    for (uint8_t i = 0; i < count && outCount < MAX_TEXT_COLUMNS; i++) {
+        uint8_t h     = heights[i];
+        uint8_t nextH = (i + 1 < count) ? heights[i + 1] : h;
+        uint8_t lo    = h < nextH ? h : nextH;
+        uint8_t hi    = h > nextH ? h : nextH;
+        uint8_t col   = (1U << (hi + 1)) - (1U << lo);
         outCols[outCount++] = col;
     }
 

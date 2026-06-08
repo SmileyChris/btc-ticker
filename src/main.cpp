@@ -37,18 +37,8 @@ uint32_t lastSparklineSample = 0;
 
 void sampleSparkline(float nzd) {
     uint32_t now = millis();
-
-    // First sample: backfill the entire buffer so the sparkline appears
-    // immediately (flat line). Real 6 h samples will replace slots over time.
-    if (lastSparklineSample == 0) {
-        lastSparklineSample = now;
-        for (uint8_t i = 0; i < SPARKLINE_MAX_SAMPLES; i++)
-            sparklinePrices[i] = nzd;
-        sparklineCount = SPARKLINE_MAX_SAMPLES;
-        return;
-    }
-
-    if (now - lastSparklineSample < SPARKLINE_SAMPLE_INTERVAL_MS)
+    if (lastSparklineSample != 0
+        && now - lastSparklineSample < SPARKLINE_SAMPLE_INTERVAL_MS)
         return;
     lastSparklineSample = now;
     sparklinePrices[sparklineIndex] = nzd;
@@ -162,6 +152,21 @@ void loop() {
                     bool ok = doFetch(now);
                     if (ok) {
                         firstFetchDone = true;
+
+                        // Replace the flat single-sample buffer with real
+                        // 7-day historical data from CoinGecko.
+                        uint8_t histCount = api::fetchSparklineHistory(
+                            sparklinePrices, SPARKLINE_MAX_SAMPLES);
+                        if (histCount > 0) {
+                            sparklineCount = histCount;
+                            sparklineIndex = 0;
+                            lastSparklineSample = now;
+                            // Rebuild scroll buffer to include the sparkline.
+                            display::setTickerText(scrollBuf,
+                                                   sparklinePrices,
+                                                   sparklineCount);
+                        }
+
                         Serial.print(F("[btc-ticker] data ready, IP: "));
                         Serial.println(WiFi.localIP());
                         state = State::TICKER;
