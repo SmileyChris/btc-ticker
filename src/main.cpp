@@ -37,8 +37,18 @@ uint32_t lastSparklineSample = 0;
 
 void sampleSparkline(float nzd) {
     uint32_t now = millis();
-    if (lastSparklineSample != 0
-        && now - lastSparklineSample < SPARKLINE_SAMPLE_INTERVAL_MS)
+
+    // First sample: backfill the entire buffer so the sparkline appears
+    // immediately (flat line). Real 6 h samples will replace slots over time.
+    if (lastSparklineSample == 0) {
+        lastSparklineSample = now;
+        for (uint8_t i = 0; i < SPARKLINE_MAX_SAMPLES; i++)
+            sparklinePrices[i] = nzd;
+        sparklineCount = SPARKLINE_MAX_SAMPLES;
+        return;
+    }
+
+    if (now - lastSparklineSample < SPARKLINE_SAMPLE_INTERVAL_MS)
         return;
     lastSparklineSample = now;
     sparklinePrices[sparklineIndex] = nzd;
